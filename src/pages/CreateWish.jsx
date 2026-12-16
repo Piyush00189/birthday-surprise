@@ -151,7 +151,18 @@ export default function CreateWish() {
         </div>
       ) },
     { icon: '📅', title: 'When were they born?', sub: "If their birthday is in the next 60 days, they'll see a countdown first.", ok: form.dob && form.dob <= today,
-      body: <input type="date" max={today} className={input} value={form.dob} onChange={(e) => update('dob', e.target.value)} /> },
+      body: (
+        <div className="relative rounded-2xl focus-within:ring-2 focus-within:ring-pink-400">
+          <div className={input + ' flex items-center justify-between'} aria-hidden="true">
+            <span className={form.dob ? '' : 'text-stone-400'}>{form.dob ? form.dob.split('-').reverse().join('/') : 'dd/mm/yyyy'}</span>
+            <span>📅</span>
+          </div>
+          <input type="date" aria-label="Date of birth" max={today} value={form.dob}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            onClick={(e) => { try { e.currentTarget.showPicker() } catch {} }}
+            onChange={(e) => update('dob', e.target.value)} />
+        </div>
+      ) },
     { icon: '📸', title: 'Add a photo of them', sub: "It's the big reveal after they unwrap their gift.", ok: true, optional: !photo,
       body: (
         <label className="flex min-h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-orange-200 bg-orange-50 p-4">
