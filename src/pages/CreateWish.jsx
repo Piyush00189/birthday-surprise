@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronLeft, ChevronRight, Eye, Copy, Check, Upload, Mic, Square, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, Copy, Check, Upload, Mic, Square, Trash2, RotateCcw } from 'lucide-react'
 import { supabase, isConfigured } from '../lib/supabase.js'
 import ViewWish, { THEMES } from './ViewWish.jsx'
 
@@ -99,10 +99,14 @@ export default function CreateWish() {
   const [link, setLink] = useState('')
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
+  const [confirmReset, setConfirmReset] = useState(false)
 
   useEffect(() => {
     try { localStorage.setItem(DRAFT, JSON.stringify(form)) } catch {}
   }, [form])
+
+  // Cancel the "Clear everything?" prompt whenever the step changes
+  useEffect(() => { setConfirmReset(false) }, [step])
 
   const photoUrl = useMemo(() => photo && URL.createObjectURL(photo), [photo])
   useEffect(() => () => { photoUrl && URL.revokeObjectURL(photoUrl) }, [photoUrl])
@@ -259,8 +263,21 @@ export default function CreateWish() {
   }
 
   function reset() {
-    setForm(EMPTY); setPhoto(null); setVoice(null); setLink(''); setStep(0); setError('')
+    setForm(EMPTY)
+    setPhoto(null)
+    setVoice(null)
+    setPreview(null)
+    setLink('')
+    setStep(0)
+    setError('')
+    setConfirmReset(false)
+    try { localStorage.removeItem(DRAFT) } catch {}
   }
+
+  // Show "Start fresh" only when there is something to clear
+  const hasData =
+    step > 0 || photo || voice ||
+    Object.keys(EMPTY).some((k) => JSON.stringify(form[k]) !== JSON.stringify(EMPTY[k]))
 
   if (preview) return <ViewWish previewWish={preview} onClose={closePreview} />
 
@@ -316,6 +333,31 @@ export default function CreateWish() {
                 {!last && <ChevronRight size={20} />}
               </button>
             </form>
+
+            {hasData && (
+              <div className="mt-4 text-center">
+                {confirmReset ? (
+                  <div className="inline-flex flex-wrap items-center justify-center gap-3 text-sm">
+                    <span className="text-stone-600">Clear everything?</span>
+                    <button type="button" onClick={reset} className="rounded-full bg-red-600 px-4 py-1.5 font-semibold text-white">
+                      Yes, start fresh
+                    </button>
+                    <button type="button" onClick={() => setConfirmReset(false)} className="text-stone-500 underline">
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    disabled={loading || recording}
+                    className="inline-flex items-center gap-1.5 text-sm text-stone-500 underline disabled:opacity-30"
+                  >
+                    <RotateCcw size={14} /> Start fresh
+                  </button>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
