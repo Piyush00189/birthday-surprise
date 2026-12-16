@@ -32,6 +32,53 @@ const loadDraft = () => {
   try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(DRAFT) || '{}') } } catch { return EMPTY }
 }
 
+// Always shows dd/mm/yyyy, whatever the phone's region is. Stores yyyy-mm-dd.
+function DateInput({ value, onChange, max, className }) {
+  const [text, setText] = useState(() => (value ? value.split('-').reverse().join('/') : ''))
+  const [bad, setBad] = useState('')
+
+  function toIso(digits) {
+    if (digits.length < 8) return { iso: '', err: '' }
+    const d = +digits.slice(0, 2), m = +digits.slice(2, 4), y = +digits.slice(4)
+    const dt = new Date(y, m - 1, d)
+    if (y < 1900 || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d)
+      return { iso: '', err: 'Please enter a valid date.' }
+    const iso = `${digits.slice(4)}-${digits.slice(2, 4)}-${digits.slice(0, 2)}`
+    if (iso > max) return { iso: '', err: 'Birth date cannot be in the future.' }
+    return { iso, err: '' }
+  }
+
+  function handle(e) {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 8)
+    setText(
+      digits.length > 4 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`
+      : digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}`
+      : digits
+    )
+    const { iso, err } = toIso(digits)
+    setBad(err)
+    onChange(iso)
+  }
+
+  return (
+    <div>
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="bday"
+        autoFocus
+        aria-label="Date of birth"
+        placeholder="dd/mm/yyyy"
+        maxLength={10}
+        value={text}
+        onChange={handle}
+        className={className}
+      />
+      {bad && <p className="mt-2 text-sm text-red-600">{bad}</p>}
+    </div>
+  )
+}
+
 function VoiceRecorder({ voice, setVoice, onError, setBusy }) {
   const rec = useRef(null)
   const [recording, setRecording] = useState(false)
@@ -100,6 +147,7 @@ export default function CreateWish() {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [confirmReset, setConfirmReset] = useState(false)
+  const [resetKey, setResetKey] = useState(0)
 
   useEffect(() => {
     try { localStorage.setItem(DRAFT, JSON.stringify(form)) } catch {}
@@ -155,18 +203,7 @@ export default function CreateWish() {
         </div>
       ) },
     { icon: '📅', title: 'When were they born?', sub: "If their birthday is in the next 60 days, they'll see a countdown first.", ok: form.dob && form.dob <= today,
-      body: (
-        <div className="relative rounded-2xl focus-within:ring-2 focus-within:ring-pink-400">
-          <div className={input + ' flex items-center justify-between'} aria-hidden="true">
-            <span className={form.dob ? '' : 'text-stone-400'}>{form.dob ? form.dob.split('-').reverse().join('/') : 'dd/mm/yyyy'}</span>
-            <span>📅</span>
-          </div>
-          <input type="date" aria-label="Date of birth" max={today} value={form.dob}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            onClick={(e) => { try { e.currentTarget.showPicker() } catch {} }}
-            onChange={(e) => update('dob', e.target.value)} />
-        </div>
-      ) },
+      body: <DateInput key={resetKey} value={form.dob} onChange={(v) => update('dob', v)} max={today} className={input} /> },
     { icon: '📸', title: 'Add a photo of them', sub: "It's the big reveal after they unwrap their gift.", ok: true, optional: !photo,
       body: (
         <label className="flex min-h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-orange-200 bg-orange-50 p-4">
@@ -271,6 +308,7 @@ export default function CreateWish() {
     setStep(0)
     setError('')
     setConfirmReset(false)
+    setResetKey((k) => k + 1)
     try { localStorage.removeItem(DRAFT) } catch {}
   }
 
